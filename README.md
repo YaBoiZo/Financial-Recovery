@@ -2,7 +2,7 @@
 
 A personal finance desktop app built with React + Electron for Canadians who want full control over their financial data — offline, private, and no subscriptions.
 
-![Platform](https://img.shields.io/badge/platform-macOS-lightgrey) ![Stack](https://img.shields.io/badge/stack-React%20%2B%20Electron-blue) ![License](https://img.shields.io/badge/license-private-red)
+![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey) ![Stack](https://img.shields.io/badge/stack-React%20%2B%20Electron-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
 ---
 
@@ -74,7 +74,7 @@ Three sub-tabs to guide your financial recovery:
 
 - [Node.js](https://nodejs.org/) v18+
 - [npm](https://www.npmjs.com/) v9+
-- macOS (Windows/Linux not tested)
+- macOS, Windows, or Linux
 - [Ollama](https://ollama.com/) (optional — only needed for AI Advisor)
 
 ### Install

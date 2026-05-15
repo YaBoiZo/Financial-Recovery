@@ -4,3 +4,7 @@ release/
 account activity/
 .DS_Store
 .claude/
+*.log
+npm_output.log
+Thumbs.db
+

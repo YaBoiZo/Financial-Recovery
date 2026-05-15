@@ -335,6 +335,23 @@
   border-color: rgba(124,58,237,0.15);
   box-shadow: 0 4px 20px rgba(0,0,0,0.08);
 }
+[data-theme="light"] .login-card {
+  background: rgba(255,250,235,0.82);
+  border: 1px solid rgba(200,160,60,0.28);
+  box-shadow: 0 32px 80px rgba(120,80,0,0.18), 0 0 40px rgba(255,200,80,0.10), 0 1px 0 rgba(255,255,255,0.9) inset;
+}
+[data-theme="light"] .login-card h1 { color: #b45309 !important; }
+[data-theme="light"] .login-card p  { color: #78716c !important; }
+[data-theme="light"] .login-profile-btn {
+  background: rgba(255,200,80,0.08);
+  border-color: rgba(200,140,30,0.22);
+  color: #1c1917;
+}
+[data-theme="light"] .login-profile-btn:hover {
+  background: rgba(255,200,80,0.18);
+  border-color: rgba(200,140,30,0.45);
+  box-shadow: 0 0 16px rgba(255,180,50,0.15);
+}
 
 /* ═══════════════════════════════════════════════════════════════
    RESET

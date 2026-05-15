@@ -1,8 +1,11 @@
 {
   "name": "financial-recovery",
   "productName": "Financial Recovery",
-  "private": true,
   "version": "1.0.0",
+  "description": "Offline personal finance desktop app for Canadians — budgeting, debt tracking, tax estimation, and AI advisor. No subscriptions, no cloud.",
+  "author": "YaBoiZo",
+  "license": "MIT",
+  "keywords": ["finance", "budgeting", "electron", "react", "canada", "tax", "personal-finance", "debt-tracker", "open-source"],
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {

@@ -39,9 +39,11 @@ Three sub-tabs to guide your financial recovery:
 - Per-account balances with correct type labels (Chequing, Savings, Credit Card, Line of Credit, Mortgage, Vehicle Loan)
 - Debt entries with proper type detection
 
-### AI Advisor (Local)
-- Powered by **Ollama** running locally (no data leaves your machine)
-- Uses `qwen3:8b` model by default
+### AI Advisor
+- **Tiered model chain with automatic fallback** — every message tries each tier in order until one answers
+- Free-tier frontier models supported out of the box (Google Gemini, Groq, OpenRouter), plus local Ollama
+- **Auto model selection** — the app queries each provider's live catalog and picks the best model your key can reach, so it keeps working as free tiers change
+- Falls back to fully offline rule-based analysis if every tier is unavailable — the advisor always answers
 - Full financial context injected into every prompt (health score, DTI, net worth, account balances, savings goals)
 - Chat history per session
 
@@ -63,7 +65,7 @@ Three sub-tabs to guide your financial recovery:
 | OCR | Tesseract.js |
 | CSV parsing | PapaParse |
 | Drag & drop | dnd-kit |
-| AI | Ollama (local) |
+| AI | Gemini / Groq / OpenRouter free tiers + Ollama (local) |
 | Build | Vite 5 + electron-builder |
 
 ---
@@ -75,7 +77,7 @@ Three sub-tabs to guide your financial recovery:
 - [Node.js](https://nodejs.org/) v18+
 - [npm](https://www.npmjs.com/) v9+
 - macOS, Windows, or Linux
-- [Ollama](https://ollama.com/) (optional — only needed for AI Advisor)
+- An API key from at least one free provider, or [Ollama](https://ollama.com/) — both optional, see [AI Advisor Setup](#ai-advisor-setup-optional)
 
 ### Install
 
@@ -133,18 +135,56 @@ Output: `.AppImage` and `.deb` in the `release/` folder.
 
 ## AI Advisor Setup (Optional)
 
-The AI Advisor tab requires Ollama running locally:
+The advisor works with no setup at all — with nothing configured it uses built-in rule-based analysis
+that runs entirely offline. Everything below is about making it smarter.
+
+### The tier chain
+
+Open the **AI Advisor** tab and click the status pill in the top-right to open **Friday's brain — model
+tiers**. Each message walks the list top to bottom and stops at the first tier that answers, so a rate
+limit, an expired key, or a provider outage degrades the advisor instead of breaking it:
+
+| Tier | Provider | Why it's here |
+|------|----------|---------------|
+| Primary | **Google Gemini** | The strongest genuinely-free option. The Gemini 3.x Flash line is on the free tier with no credit card and benchmarks in frontier territory (~90% GPQA Diamond, ~78% SWE-bench Verified — above Gemini 3 Pro on the latter). |
+| Fallback | **Groq** | Different vendor, different hardware, separate quota pool — so a Google quota wall doesn't take the advisor down. LPU inference is fast enough that the fallback doesn't feel like one. |
+| 3rd fallback | **OpenRouter** | The widest pool of $0 models behind a single key, which makes it the best last cloud safety net. |
+| 4th fallback | **Ollama** (local) | Runs on your machine. The only cloud-free tier that still gives you a real LLM. |
+| Final | Built-in analysis | Deterministic, offline, always available. |
+
+You can drag tiers into any order you like with the arrows, including putting Ollama first if you'd
+rather keep everything local by default.
+
+### Getting free keys
+
+All three cloud providers have a real free tier with no credit card required. Grab a key, paste it into
+the matching row in the tiers panel, and hit **Test** to confirm the app can see models:
+
+| Provider | Where to get a key |
+|----------|--------------------|
+| Google Gemini | https://aistudio.google.com/apikey |
+| Groq | https://console.groq.com/keys |
+| OpenRouter | https://openrouter.ai/keys |
+
+Keys are stored in `localStorage` on your machine and are never sent anywhere except to that provider.
+You can also supply them at build time with `VITE_GEMINI_API_KEY`, `VITE_GROQ_API_KEY` and
+`VITE_OPENROUTER_API_KEY` — a key typed into the app takes precedence over the environment.
+
+### Why "Auto" is the default model
+
+Free model catalogs churn constantly: IDs get renamed, models get promoted out of the free tier, and new
+versions land every few weeks. Rather than hardcode a model name that goes stale, each tier asks the
+provider what your key can actually reach and ranks the results — newer Gemini Flash versions, larger
+reasoning models, and longer context windows all score higher. When a newer model appears, the app picks
+it up on its own. You can still pin a specific model per tier from the dropdown if you'd rather.
+
+### Ollama (fully local)
 
 1. Install Ollama: https://ollama.com/download
-2. Pull the model:
-   ```bash
-   ollama pull qwen3:8b
-   ```
-3. Make sure Ollama is running (`ollama serve`) before opening the app
+2. Pull a model: `ollama pull qwen3:8b` (any chat model works — the app auto-selects the strongest one installed)
+3. Make sure it's running (`ollama serve`)
 
-The app sends requests to `http://localhost:11434`. No data is sent to any external server.
-
----
+The app talks to `http://localhost:11434`. Nothing leaves your machine on this tier.
 
 ## Importing Your Data
 
@@ -167,8 +207,16 @@ Supported account types: Chequing, Savings, Credit Card, Line of Credit, Mortgag
 Financial-Recovery/
 ├── electron/
 │   └── main.cjs          # Electron main process
+├── electron/
+│   └── preload.cjs       # Renderer bridge for the AI provider relay
 ├── src/
-│   ├── App.jsx            # Entire app (single-file React component)
+│   ├── App.jsx            # Root React component + state
+│   ├── components/
+│   │   └── BrainSettings.jsx  # Model tier / API key panel
+│   ├── utils/
+│   │   ├── aiProviders.js     # Provider registry, model discovery + ranking
+│   │   ├── aiClient.js        # Tiered fallback cascade
+│   │   └── localAdvisor.js    # Offline rule-based advisor
 │   ├── main.jsx           # React entry point + error boundary
 │   └── index.css          # Global styles + Tailwind
 ├── public/
@@ -181,4 +229,22 @@ Financial-Recovery/
 
 ## Privacy
 
-All data is stored locally in your browser's `localStorage`. Nothing is transmitted to any server. The AI Advisor uses a local Ollama instance — your financial data never touches the internet.
+All of your financial data — transactions, balances, debts, goals — is stored locally in your browser's
+`localStorage`. It is never uploaded, synced, or shared, and the app has no backend.
+
+**The one exception is the AI Advisor's cloud tiers.** If you add a Gemini, Groq, or OpenRouter API key,
+the advisor sends your financial summary (health score, DTI, net worth, account balances, income,
+spending by category, debts, savings goals) to that provider so it can answer with your real numbers.
+Free tiers commonly reserve the right to train on what you send them, so treat this as a deliberate
+trade of privacy for a much stronger model.
+
+If that trade isn't one you want:
+
+- **Save no cloud keys.** This is the default. With no keys configured the cloud tiers are skipped
+  entirely and nothing leaves your device.
+- **Put Ollama first** in the tiers panel, or delete the cloud tiers' keys. Ollama runs on your machine,
+  so your data never touches the internet.
+- **The built-in rule-based analysis** is always available and is fully offline.
+
+The tiers panel labels which tiers are local, and the advisor header tells you whether the model that
+answered ran on your device or in the cloud.

@@ -18,6 +18,8 @@ import { detectAccountType, detectBankFormat, guessAccountName, extractPDFText, 
 import { calculateCanadianTax } from './utils/taxCalculator';
 import { generateDemoData } from './utils/demoData';
 import { localAdvisor } from './utils/localAdvisor';
+import { PROVIDERS } from './utils/aiProviders';
+import { loadBrainConfig, saveBrainConfig, runAdvisorChat, describeFailure, hasCloudKey } from './utils/aiClient';
 import AnimatedNumber from './components/AnimatedNumber';
 import GalaxyBackground from './components/GalaxyBackground';
 import SunlightBackground from './components/SunlightBackground';
@@ -179,9 +181,10 @@ export default function App() {
     });
     // Advisor checklist — items user has explicitly marked as "I don't have this"
     const [dismissedAdvisorItems, setDismissedAdvisorItems] = useState(() => new Set(saved.current?.dismissedAdvisorItems || []));
-    // Ollama connection status (null=unknown, true=connected, false=offline/local)
-    const [ollamaOnline, setOllamaOnline] = useState(null);
-    const [showOllamaGuide, setShowOllamaGuide] = useState(false);
+    // Friday's brain: tier list + keys, and which tier actually answered last.
+    const [brainConfig, setBrainConfig] = useState(() => loadBrainConfig());
+    const [activeBrain, setActiveBrain] = useState(null);
+    const [showBrainPanel, setShowBrainPanel] = useState(false);
     // PDF export in progress
     const [pdfExporting, setPdfExporting] = useState(false);
     // File type detection modal
@@ -1818,19 +1821,19 @@ Months to 3-month fund: ${savingsData.monthsTo3 === Infinity ? 'N/A (negative ca
 Months to 6-month fund: ${savingsData.monthsTo6 === Infinity ? 'N/A (negative cashflow)' : savingsData.monthsTo6}`;
     }, [summary, categoryData, debts, totalDebtBalance, totalDebtPayments, savingsData, dataRange, accounts, accountBalances, netWorth, healthScore, savingsGoals, transactions]);
 
-    // ── AI CHAT (Ollama qwen3:8b) ──
+    // ── AI CHAT ──
+    // Runs the tier cascade in aiClient. Whatever happens up there, the user
+    // gets an answer: the last rung is deterministic local analysis.
     const sendChat = useCallback(async (message, isAuto = false) => {
         if (!message.trim() && !isAuto) return;
-        // Append /no_think to suppress qwen3 chain-of-thought for faster replies
-        const ollamaMessage = message + ' /no_think';
         const userMsg = isAuto
             ? { role: 'user', content: message, isSystem: true }
             : { role: 'user', content: message };
         setChatMessages(prev => [...prev, userMsg]);
         setChatInput('');
         setChatLoading(true);
-        try {
-            const systemPrompt = `You are a senior financial advisor inside a Personal Financial Recovery App. Your single mission is to help the user achieve complete financial freedom — meaning: zero high-interest debt, a fully-funded 6-month emergency fund, consistent monthly savings, and a clear path to building wealth.
+
+        const systemPrompt = `You are a senior financial advisor inside a Personal Financial Recovery App. Your single mission is to help the user achieve complete financial freedom — meaning: zero high-interest debt, a fully-funded 6-month emergency fund, consistent monthly savings, and a clear path to building wealth.
 
 You have FULL access to the user's real financial data below. Always reference specific numbers. Be direct, warm, non-judgmental, and action-oriented. When things are bad, name them clearly but constructively. When things are good, celebrate. Format with clear headers and bullet points.
 
@@ -1843,43 +1846,39 @@ CORE PRINCIPLES you always apply:
 6. Small consistent wins compound into massive results
 
 ${financialContext}`;
-            const historyMsgs = [...chatMessages]
-                .filter(m => !m.isSystem || m.role === 'user')
-                .map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }));
-            // Use ollamaMessage (with /no_think) only for the current outgoing message
-            const msgs = [...historyMsgs, { role: 'user', content: ollamaMessage }];
-            const res = await fetch('http://localhost:11434/api/chat', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    model: 'qwen3:8b',
-                    messages: [{ role: 'system', content: systemPrompt }, ...msgs],
-                    stream: false,
-                    options: { temperature: 0.7 },
-                }),
+
+        const historyMsgs = [...chatMessages]
+            .filter(m => !m.isSystem || m.role === 'user')
+            .map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }));
+        const msgs = [...historyMsgs, { role: 'user', content: message }];
+
+        try {
+            const { text, providerId, model } = await runAdvisorChat({
+                config: brainConfig,
+                system: systemPrompt,
+                messages: msgs,
             });
-            if (!res.ok) {
-                const errText = await res.text();
-                throw new Error(`Ollama error ${res.status}: ${errText.slice(0, 200)}`);
-            }
-            const data = await res.json();
-            const reply = data.message?.content || 'Unable to generate a response. Make sure Ollama is running with qwen3:8b loaded.';
-            setOllamaOnline(true);
-            setChatMessages(prev => [...prev, { role: 'assistant', content: reply }]);
+            setActiveBrain({ providerId, model, label: PROVIDERS[providerId]?.label || providerId });
+            setChatMessages(prev => [...prev, { role: 'assistant', content: text }]);
         } catch (err) {
-            const isOllamaDown = err.message.includes('Failed to fetch') || err.message.includes('ECONNREFUSED') || err.message.includes('NetworkError') || err.message.includes('net::ERR');
-            if (isOllamaDown) {
-                setOllamaOnline(false);
-                // Seamless local fallback — user never sees an error
-                const localData = { summary, categoryData, debts, totalDebtBalance, totalDebtPayments, healthScore, savingsData, priorityStack, wins, runway };
-                const localReply = localAdvisor(message, localData);
-                setChatMessages(prev => [...prev, { role: 'assistant', content: localReply, isLocal: true }]);
-            } else {
-                setChatMessages(prev => [...prev, { role: 'assistant', content: `⚠️ ${err.message}` }]);
+            // Every tier is out. Answer from the rule-based advisor rather than
+            // showing an error wall — but if the user configured a cloud key and
+            // it is the thing that broke, say so instead of failing quietly.
+            const localData = { summary, categoryData, debts, totalDebtBalance, totalDebtPayments, healthScore, savingsData, priorityStack, wins, runway };
+            let content = localAdvisor(message, localData);
+            const blocking = (err.attempts || []).filter(a => a.kind !== 'nokey' && a.kind !== 'offline');
+            if (hasCloudKey(brainConfig) && blocking.length) {
+                const why = blocking.map(a => `${a.label} (${describeFailure(a.kind)})`).join(', ');
+                content += `\n\n---\n*Answered with built-in analysis — ${why}. Check the model tiers panel.*`;
             }
+            setActiveBrain({ providerId: 'local', label: 'Built-in analysis', model: null });
+            setChatMessages(prev => [...prev, { role: 'assistant', content, isLocal: true }]);
         }
         setChatLoading(false);
-    }, [chatMessages, financialContext, summary, categoryData, debts, totalDebtBalance, totalDebtPayments, healthScore, savingsData, priorityStack, wins, runway]);
+    }, [chatMessages, financialContext, brainConfig, summary, categoryData, debts, totalDebtBalance, totalDebtPayments, healthScore, savingsData, priorityStack, wins, runway]);
+
+    // Persist keys, tier order and model pins across restarts.
+    useEffect(() => { saveBrainConfig(brainConfig); }, [brainConfig]);
 
     // Auto-generate report when advisor tab is first opened with data
     useEffect(() => {
@@ -2374,12 +2373,14 @@ ${financialContext}`;
                     chatLoading={chatLoading}
                     advisorReportGenerated={advisorReportGenerated}
                     transactions={transactions}
-                    ollamaOnline={ollamaOnline}
-                    showOllamaGuide={showOllamaGuide}
+                    brainConfig={brainConfig}
+                    setBrainConfig={setBrainConfig}
+                    activeBrain={activeBrain}
+                    showBrainPanel={showBrainPanel}
                     setChatInput={setChatInput}
                     setAdvisorReportGenerated={setAdvisorReportGenerated}
                     setActiveTab={setActiveTab}
-                    setShowOllamaGuide={setShowOllamaGuide}
+                    setShowBrainPanel={setShowBrainPanel}
                     sendChat={sendChat}
                     chatEndRef={chatEndRef}
                 />}

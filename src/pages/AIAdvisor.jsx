@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
-import { Bot, X, Sparkles, ChevronRight, Loader2, Send } from 'lucide-react';
+import { Bot, Sparkles, ChevronRight, Loader2, Send, Settings2 } from 'lucide-react';
+import BrainSettings from '../components/BrainSettings';
 
 const AIAdvisor = React.memo(function AIAdvisor({
     chatMessages,
@@ -7,15 +8,25 @@ const AIAdvisor = React.memo(function AIAdvisor({
     chatLoading,
     advisorReportGenerated,
     transactions,
-    ollamaOnline,
-    showOllamaGuide,
+    brainConfig,
+    setBrainConfig,
+    activeBrain,
+    showBrainPanel,
     setChatInput,
     setAdvisorReportGenerated,
     setActiveTab,
-    setShowOllamaGuide,
+    setShowBrainPanel,
     sendChat,
     chatEndRef,
 }) {
+    // The status pill reflects which tier actually produced the last answer,
+    // not which one we hope is available.
+    const onCloud = activeBrain && activeBrain.providerId !== 'local' && activeBrain.providerId !== 'ollama';
+    const pill = !activeBrain
+        ? { tone: 'slate', text: 'Choose a brain' }
+        : activeBrain.providerId === 'local'
+            ? { tone: 'amber', text: 'Built-in analysis' }
+            : { tone: 'emerald', text: activeBrain.label };
     return (
         <div className="flex flex-col h-[calc(100vh-180px)] animate-fade-in">
             <div className="glass-card flex-1 flex flex-col overflow-hidden">
@@ -26,45 +37,37 @@ const AIAdvisor = React.memo(function AIAdvisor({
                     </div>
                     <div className="flex-1 min-w-0">
                         <h3 className="text-sm font-semibold text-white">Financial Advisor AI</h3>
-                        <p className="text-xs text-slate-400">Powered by smart analysis · Your data never leaves your device</p>
+                        <p className="text-xs text-slate-400">
+                            {activeBrain?.model
+                                ? <>Running <span className="font-mono text-slate-300">{activeBrain.model}</span>{onCloud ? ' · sent to the cloud' : ' · stays on this device'}</>
+                                : 'Tiered models with automatic fallback'}
+                        </p>
                     </div>
-                    <button onClick={() => setShowOllamaGuide(g => !g)}
+                    <button onClick={() => setShowBrainPanel(g => !g)}
+                        title="Model tiers"
                         className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition-all ${
-                            ollamaOnline === true  ? 'bg-emerald-500/10 border-emerald-500/20' :
-                            ollamaOnline === false ? 'bg-amber-500/10 border-amber-500/25 hover:bg-amber-500/15' :
-                            'bg-slate-500/10 border-slate-500/20'
+                            pill.tone === 'emerald' ? 'bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/15' :
+                            pill.tone === 'amber'   ? 'bg-amber-500/10 border-amber-500/25 hover:bg-amber-500/15' :
+                            'bg-slate-500/10 border-slate-500/20 hover:bg-slate-500/15'
                         }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${ollamaOnline === true ? 'bg-emerald-400 pulse-dot' : ollamaOnline === false ? 'bg-amber-400' : 'bg-slate-400 pulse-dot'}`} />
-                        <span className={`text-[10px] font-medium ${ollamaOnline === true ? 'text-emerald-400' : ollamaOnline === false ? 'text-amber-400' : 'text-slate-400'}`}>
-                            {ollamaOnline === true ? 'Ollama connected' : ollamaOnline === false ? 'Offline mode — setup?' : 'Ready'}
-                        </span>
+                        <span className={`w-1.5 h-1.5 rounded-full ${
+                            pill.tone === 'emerald' ? 'bg-emerald-400 pulse-dot' :
+                            pill.tone === 'amber' ? 'bg-amber-400' : 'bg-slate-400 pulse-dot'
+                        }`} />
+                        <span className={`text-[10px] font-medium ${
+                            pill.tone === 'emerald' ? 'text-emerald-400' :
+                            pill.tone === 'amber' ? 'text-amber-400' : 'text-slate-400'
+                        }`}>{pill.text}</span>
+                        <Settings2 size={10} className="text-slate-500" />
                     </button>
                 </div>
-                {/* Ollama setup guide — shows when offline or toggled */}
-                {(ollamaOnline === false || showOllamaGuide) && (
-                    <div className="mx-4 mb-3 p-4 bg-amber-500/5 border border-amber-500/20 rounded-xl">
-                        <div className="flex items-start justify-between gap-2 mb-2">
-                            <p className="text-xs font-semibold text-amber-300">🤖 Connect Ollama for full AI responses</p>
-                            <button onClick={() => setShowOllamaGuide(false)} className="text-slate-600 hover:text-slate-400 shrink-0"><X size={13} /></button>
-                        </div>
-                        <p className="text-[11px] text-slate-400 mb-3 leading-relaxed">Currently using rule-based analysis. For conversational AI with full context, install Ollama and load the qwen3:8b model.</p>
-                        <div className="space-y-1.5">
-                            {[
-                                { n: 1, label: 'Install Ollama', cmd: 'brew install ollama  (or download from ollama.com)' },
-                                { n: 2, label: 'Start the server', cmd: 'ollama serve' },
-                                { n: 3, label: 'Pull the model', cmd: 'ollama pull qwen3:8b' },
-                            ].map(s => (
-                                <div key={s.n} className="flex items-start gap-2">
-                                    <span className="w-4 h-4 rounded-full bg-amber-500/20 text-amber-400 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">{s.n}</span>
-                                    <div>
-                                        <p className="text-[11px] text-slate-300 font-medium">{s.label}</p>
-                                        <code className="text-[10px] text-amber-300/80 font-mono">{s.cmd}</code>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                        <p className="text-[10px] text-slate-500 mt-3">Your financial data never leaves your device. Ollama runs 100% locally.</p>
-                    </div>
+                {showBrainPanel && (
+                    <BrainSettings
+                        config={brainConfig}
+                        setConfig={setBrainConfig}
+                        activeBrain={activeBrain}
+                        onClose={() => setShowBrainPanel(false)}
+                    />
                 )}
 
                 {/* Messages */}

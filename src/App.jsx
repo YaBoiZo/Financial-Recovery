@@ -795,7 +795,7 @@ export default function App() {
         incomeTx.forEach(t => {
             const desc = t.description.toLowerCase();
             let source;
-            if (/payroll|salary|employer|direct dep|redpath|gc 3384/.test(desc)) source = 'Salary / Payroll';
+            if (/payroll|salary|employer|direct dep|acme corp|gc 3384/.test(desc)) source = 'Salary / Payroll';
             else if (/e-transfer|etransfer|mobile deposit|freelance/.test(desc)) source = 'E-Transfers';
             else if (/refund|cashback|reimburs/.test(desc)) source = 'Refunds';
             else if (/dividend|interest earned/.test(desc)) source = 'Investment Income';

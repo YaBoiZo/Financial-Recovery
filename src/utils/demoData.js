@@ -20,8 +20,8 @@ export function generateDemoData() {
         const wobble = (base, lo, hi) => base + lo + ((mo * 7 + 3) % (hi - lo + 1));
 
         // ── CHEQUING INCOME ──
-        add(CH, d(1),  'REDPATH SUGAR PAYROLL DEPOSIT', 2100);
-        add(CH, d(15), 'REDPATH SUGAR PAYROLL DEPOSIT', 2100);
+        add(CH, d(1),  'ACME CORP PAYROLL DEPOSIT', 2100);
+        add(CH, d(15), 'ACME CORP PAYROLL DEPOSIT', 2100);
 
         // ── HOUSING ──
         add(CH, d(1), 'TSCC RENT PAYMENT', -1650);

@@ -1,5 +1,7 @@
 # Financial Recovery
 
+<p align="center"><img src="docs/banner.svg" width="640" alt="Animated illustration of a paystub being scanned next to a rising chart"></p>
+
 A personal finance desktop app built with React + Electron for Canadians who want full control over their financial data — offline, private, and no subscriptions.
 
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey) ![Stack](https://img.shields.io/badge/stack-React%20%2B%20Electron-blue) ![License](https://img.shields.io/badge/license-MIT-green)

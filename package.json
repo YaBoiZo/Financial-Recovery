@@ -43,6 +43,9 @@
     "vite": "^8.4.5",
     "wait-on": "^9.0.4"
   },
+  "overrides": {
+    "tar": "^8.1.12"
+  },
   "build": {
     "appId": "com.yaboizo.financial-recovery",
     "productName": "Financial Recovery",

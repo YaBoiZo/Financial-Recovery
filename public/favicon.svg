@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10F0A0"/>
+      <stop offset="55%" stop-color="#0ecb81"/>
+      <stop offset="100%" stop-color="#38BFFF"/>
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed for favicon use -->
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <path d="M 220 700 L 400 560 L 520 640 L 800 380"
+        fill="none" stroke="#04121c" stroke-opacity="0.18"
+        stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 690 360 L 810 372 L 798 492"
+        fill="none" stroke="#04121c" stroke-opacity="0.18"
+        stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+  <g stroke="#04121c" stroke-width="72" stroke-linecap="round" fill="none">
+    <path d="M 634 400
+             C 634 330 576 296 512 296
+             C 448 296 390 330 390 400
+             C 390 470 448 496 512 512
+             C 576 528 634 554 634 624
+             C 634 694 576 728 512 728
+             C 448 728 390 694 390 624"/>
+    <line x1="512" y1="224" x2="512" y2="296"/>
+    <line x1="512" y1="728" x2="512" y2="800"/>
+  </g>
+</svg>

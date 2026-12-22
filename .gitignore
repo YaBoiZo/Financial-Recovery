@@ -1,0 +1,17 @@
+node_modules/
+dist/
+release/
+account activity/
+.DS_Store
+.claude/
+*.log
+npm_output.log
+Thumbs.db
+
+# Private: personal settings, promo material, bank exports
+*.local.js
+promo/
+*.csv
+*.ofx
+*.qfx
+*.qbo
